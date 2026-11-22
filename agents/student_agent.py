@@ -40,7 +40,7 @@ def evaluate_board(board, player, opponent):
     return score
 
 
-def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadline):
+def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadline, alpha, beta):
     """Minimax search algorithm with depth limit and time limit."""
     if time.perf_counter() >= deadline:
         raise SearchTimeout()
@@ -62,7 +62,11 @@ def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadli
 
     legal_moves = get_valid_moves(board, reserves, turn)
     next_turn = opponent if turn == player else player
-    scores = []
+
+    if turn == player:
+        best_score = float("-inf")
+    else:
+        best_score = float("inf")
 
     for move in legal_moves:
         if time.perf_counter() >= deadline:
@@ -73,17 +77,21 @@ def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadli
         execute_move(next_board, next_reserves, turn, move)
 
         # Recursively call minimax for the next turn
-        score = minimax(next_board, next_reserves, next_turn, player, opponent, depth - 1, moves_played + 1, deadline)
+        score = minimax(next_board, next_reserves, next_turn, player, opponent, depth - 1, moves_played + 1, deadline, alpha, beta)
 
-        # Append the score to the list of scores
-        scores.append(score)
+        # Update best score and alpha-beta values
+        if turn == player:
+            best_score = max(best_score, score)
+            alpha = max(alpha, best_score)
+        else:
+            best_score = min(best_score, score)
+            beta = min(beta, best_score)
 
-    # Return the best score based on the current player's turn
-    if turn == player:
-        return max(scores)
-    else:
-        return min(scores)
-    
+        if alpha >= beta:
+            break  # Alpha-beta pruning
+
+    return best_score
+
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -117,7 +125,9 @@ class StudentAgent(Agent):
         self.moves_played += 1
 
         legal_moves = get_valid_moves(board, reserves, player)
-        move_scores = {}
+        
+        best_move = legal_moves[0]
+        best_score = float("-inf")
 
         for move in legal_moves:
             if time.perf_counter() >= deadline:
@@ -129,18 +139,14 @@ class StudentAgent(Agent):
 
             # Call minimax to evaluate the move
             try:
-                score = minimax(next_board, next_reserves, opponent, player, opponent, SEARCH_DEPTH - 1, move_played + 1, deadline)
-                move_scores[move] = score
+                score = minimax(next_board, next_reserves, opponent, player, opponent, SEARCH_DEPTH - 1, move_played + 1, deadline, best_score, float("inf"))
+                
             except SearchTimeout:
                 break  # Stop searching if time is up
 
-        # Choose the best move based on the scores
-        best_move = legal_moves[0]
-        best_score = float("-inf")
-
-        for move, score in move_scores.items():
+            # Update best move if this move has a better score
             if score > best_score:
                 best_score = score
-                best_move = move
+                best_move = move   
 
         return best_move
