@@ -7,6 +7,57 @@ from constants import *
 import numpy as np
 import time
 
+SEARCH_DEPTH = 2  # how many moves ahead to search
+WIN_SCORE = 10000  # score for winning
+
+class SearchTimeout(Exception):
+    """Stop the search when time is running out."""
+
+def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadline):
+    """Minimax search algorithm with depth limit and time limit."""
+    if time.perf_counter() >= deadline:
+        raise SearchTimeout()
+
+    game_over, winner, _ = check_endgame(board, reserves, turn, moves_played)
+
+    # If the game is over, return the score based on the winner.
+    if game_over:
+        if winner == player:
+            return WIN_SCORE
+        elif winner == opponent:
+            return -WIN_SCORE
+        else:
+            return 0  # draw
+
+    # If the depth limit is reached, return an evaluation (0 for now)
+    if depth == 0:
+        return 0
+
+    legal_moves = get_valid_moves(board, reserves, turn)
+    next_turn = opponent if turn == player else player
+    scores = []
+
+    for move in legal_moves:
+        if time.perf_counter() >= deadline:
+            raise SearchTimeout()
+
+        # Make a copy and simulate the move
+        next_board, next_reserves = copy_state(board, reserves)
+        execute_move(next_board, next_reserves, turn, move)
+
+        # Recursively call minimax for the next turn
+        score = minimax(next_board, next_reserves, next_turn, player, opponent, depth - 1, moves_played + 1, deadline)
+
+        # Append the score to the list of scores
+        scores.append(score)
+
+    # Return the best score based on the current player's turn
+    if turn == player:
+        return max(scores)
+    else:
+        return min(scores)
+    
+
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
@@ -14,6 +65,7 @@ class StudentAgent(Agent):
         within INIT_TIME_LIMIT seconds."""
         super().__init__()
         self.name = "StudentAgent"
+        self.moves_played = 0
 
     def step(self, board, reserves, player, opponent):
         """Return the Move you want to play.
@@ -27,4 +79,41 @@ class StudentAgent(Agent):
         # helpers.get_valid_moves / check_winner already respect them; your own
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        return random_move(board, reserves, player)
+        
+        deadline = start + STEP_TIME_LIMIT - 0.1 # small margin to avoid timeout
+
+        if player == 1: 
+            move_played = 2 * self.moves_played
+        else:
+            move_played = 2 * self.moves_played + 1 
+
+        self.moves_played += 1
+
+        legal_moves = get_valid_moves(board, reserves, player)
+        move_scores = {}
+
+        for move in legal_moves:
+            if time.perf_counter() >= deadline:
+                break  # Stop searching if time is up
+
+            # Make a copy and simulate the move
+            next_board, next_reserves = copy_state(board, reserves)
+            execute_move(next_board, next_reserves, player, move)
+
+            # Call minimax to evaluate the move
+            try:
+                score = minimax(next_board, next_reserves, opponent, player, opponent, SEARCH_DEPTH - 1, move_played + 1, deadline)
+                move_scores[move] = score
+            except SearchTimeout:
+                break  # Stop searching if time is up
+
+        # Choose the best move based on the scores
+        best_move = legal_moves[0]
+        best_score = float("-inf")
+
+        for move, score in move_scores.items():
+            if score > best_score:
+                best_score = score
+                best_move = move
+
+        return best_move
