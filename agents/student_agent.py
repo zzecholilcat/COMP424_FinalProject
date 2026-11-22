@@ -2,7 +2,7 @@
 from agents.agent import Agent
 from store import register_agent
 from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
+                     check_endgame, random_move, copy_state, top_view, LINES)
 from constants import *
 import numpy as np
 import time
@@ -12,6 +12,33 @@ WIN_SCORE = 10000  # score for winning
 
 class SearchTimeout(Exception):
     """Stop the search when time is running out."""
+
+# Weights by number of pieces in a line (0, 1, 2, 3, 4)
+LINE_WEIGHTS = (0, 1, 5, 25, 0) # 4 is not possible in a non-winning line, so weight is 0
+
+def evaluate_board(board, player, opponent):
+    """Evaluate the board state for the given player."""
+    score = 0
+
+    # Get the owner of each top piece(ignore piece sizes)
+    owners, _ = top_view(board)
+
+    for line in LINES[WIN_LENGTH]:
+        line_owners = [owners[x][y] for x, y in line]
+
+        if OBSTACLE in line_owners:
+            continue  # Skip lines with obstacles
+
+        player_count = line_owners.count(player)
+        opponent_count = line_owners.count(opponent)
+
+        if player_count > 0 and opponent_count == 0:
+            score += LINE_WEIGHTS[player_count]
+        elif opponent_count > 0 and player_count == 0:
+            score -= LINE_WEIGHTS[opponent_count]
+
+    return score
+
 
 def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadline):
     """Minimax search algorithm with depth limit and time limit."""
@@ -31,7 +58,7 @@ def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadli
 
     # If the depth limit is reached, return an evaluation (0 for now)
     if depth == 0:
-        return 0
+        return evaluate_board(board, player, opponent)
 
     legal_moves = get_valid_moves(board, reserves, turn)
     next_turn = opponent if turn == player else player
