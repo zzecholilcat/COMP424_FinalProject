@@ -8,6 +8,7 @@ import numpy as np
 import time
 import random
 
+# to_move is the player to move, ply is the number of plies played so far
 def position_status(board, reserves, to_move, ply):
     # returns (winner, moves) where winner is 0 if draw, 1 or 2 if player 1 or 2 won, 
     # and moves is a list of valid moves for the player to move.
@@ -26,6 +27,19 @@ def position_status(board, reserves, to_move, ply):
         return last_mover, []
 
     return None, moves
+
+class Node:
+    def __init__(self, board, reserves, to_move, ply):
+        self.board = board
+        self.reserves = reserves
+        self.to_move = to_move
+        self.ply = ply
+
+        # A winner of None means play continues.
+        # Untried moves are legal moves we have yet to explore from this position.
+        self.winner, self.untried = position_status(board, reserves, to_move, ply)
+
+
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -53,5 +67,5 @@ class StudentAgent(Agent):
         ply = 2 * self.turns + player - 1
         self.turns += 1
 
-        winner, moves = position_status(board, reserves, player, ply)
-        return self.rng.choice(moves)
+        root = Node(board, reserves, player, ply)
+        return self.rng.choice(root.untried)
