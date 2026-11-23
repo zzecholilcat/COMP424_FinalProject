@@ -7,10 +7,12 @@ from constants import *
 import numpy as np
 import time
 import random
+import math
 
 
 ROLLOUT_PLIES = 50
 TIME_MARGIN = 0.2
+EXPLORATION = 1.4
 
 # to_move is the player to move, ply is the number of plies played so far
 def position_status(board, reserves, to_move, ply):
@@ -32,6 +34,7 @@ def position_status(board, reserves, to_move, ply):
 
     return None, moves
 
+
 class Node:
     def __init__(self, board, reserves, to_move, ply, move=None):
         self.board = board
@@ -48,6 +51,31 @@ class Node:
         self.children = []
         self.visits = 0
         self.value_sum = 0.0
+
+    # UCT
+    def select_child(self, root_player):
+        log_visits = math.log(self.visits)          # log n(s)
+        best_child = self.children[0]
+        best_score = -math.inf
+
+        for child in self.children:
+            mean = child.value_sum / child.visits   # Q(s, a) = sum(rewards after (s, a)) / n(s, a)
+
+            # Score the move from the perspective of the player choosing it.
+            if self.to_move == root_player:
+                value = mean
+            else:
+                value = 1.0 - mean
+
+            bonus = EXPLORATION * math.sqrt(log_visits / child.visits)      # c * sqrt(log n(s) / n(s, a))
+            score = value + bonus
+
+            if score > best_score:
+                best_child = child
+                best_score = score
+
+        return best_child
+
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -113,7 +141,7 @@ class StudentAgent(Agent):
 
             # Follow existing children until we find an untried move or reach a terminal position.
             while node.children and not node.untried:
-                node = self.rng.choice(node.children)
+                node = node.select_child(player)
                 path.append(node)
 
             # Expand one move from the position we reached.
@@ -146,15 +174,11 @@ class StudentAgent(Agent):
                 visited.value_sum += reward
 
         best_move = fallback
-        best_average = -1.0
+        best_visits = 0
 
         for child in root.children:
-            if child.visits == 0:
-                continue
-
-            average = child.value_sum / child.visits
-            if average > best_average:
+            if child.visits > best_visits:
                 best_move = child.move
-                best_average = average
+                best_visits = child.visits
 
         return best_move
