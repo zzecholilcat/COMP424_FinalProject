@@ -33,17 +33,21 @@ def position_status(board, reserves, to_move, ply):
     return None, moves
 
 class Node:
-    def __init__(self, board, reserves, to_move, ply):
+    def __init__(self, board, reserves, to_move, ply, move=None):
         self.board = board
         self.reserves = reserves
         self.to_move = to_move
         self.ply = ply
 
-        # A winner of None means play continues.
-        # Untried moves are legal moves we have yet to explore from this position.
+        # The move from the parent position to this position.
+        self.move = move
+
         self.winner, self.untried = position_status(board, reserves, to_move, ply)
 
-
+        # Store expanded positions and completed rollout results.
+        self.children = []
+        self.visits = 0
+        self.value_sum = 0.0
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -92,57 +96,54 @@ class StudentAgent(Agent):
         """
         start = time.perf_counter()
         deadline = start + STEP_TIME_LIMIT - TIME_MARGIN
-        # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
-        # helpers.get_valid_moves / check_winner already respect them; your own
-        # move generator and evaluation function must too.
-        # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
 
         ply = 2 * self.turns + player - 1
         self.turns += 1
 
         root = Node(board, reserves, player, ply)
         
-        moves = root.untried.copy()
-        self.rng.shuffle(moves)
-        fallback = moves[0]
-        if len(moves) == 1:
+        self.rng.shuffle(root.untried)
+        fallback = root.untried[-1]
+        if len(root.untried) == 1:
             return fallback
 
-        totals = {}     # move -> total reward
-        counts = {}     # move -> number of times tried
         index = 0
 
         while time.perf_counter() < deadline:
-            move = moves[index]
+            if root.untried:
+                # Expand one move and save the resulting position.
+                move = root.untried.pop()
+                next_board, next_reserves = copy_state(root.board, root.reserves)
+                execute_move(next_board, next_reserves, root.to_move, move)
+                child = Node(next_board, next_reserves, opponent, root.ply + 1, move)
+                root.children.append(child)
 
-            # Start each trial from the same root position.
-            next_board, next_reserves = copy_state(root.board, root.reserves)
-            execute_move(next_board, next_reserves, root.to_move, move)
-            child = Node(next_board, next_reserves, opponent, root.ply + 1)
-
-            if child.winner == player:
-                return move
+                if child.winner == player:
+                    return move
+            
+            else:
+                # Reuse the saved children in round-robin order.
+                child = root.children[index]
+                index = (index + 1) % len(root.children)
 
             reward = self.rollout(child, player, deadline)
             
-            # ran out of time during rollout
             if reward is None:
                 break
 
-            # Track the total reward and completed rollouts for each move.
-            totals[move] = totals.get(move, 0.0) + reward
-            counts[move] = counts.get(move, 0) + 1
-
-            # Move to the next candidate, wrapping around after the last one.
-            index = (index + 1) % len(moves)
+            child.visits += 1
+            child.value_sum += reward
 
         best_move = fallback
         best_average = -1.0
 
-        for move, total in totals.items():
-            average = total / counts[move]
+        for child in root.children:
+            if child.visits == 0:
+                continue
+
+            average = child.value_sum / child.visits
             if average > best_average:
-                best_move = move
+                best_move = child.move
                 best_average = average
 
         return best_move
