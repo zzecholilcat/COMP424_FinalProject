@@ -101,38 +101,49 @@ class StudentAgent(Agent):
         self.turns += 1
 
         root = Node(board, reserves, player, ply)
-        
-        self.rng.shuffle(root.untried)
-        fallback = root.untried[-1]
+
+        # save the fallback at the beginning as root.untried will be modified during the search
+        fallback = self.rng.choice(root.untried)
         if len(root.untried) == 1:
             return fallback
 
-        index = 0
-
         while time.perf_counter() < deadline:
-            if root.untried:
-                # Expand one move and save the resulting position.
-                move = root.untried.pop()
-                next_board, next_reserves = copy_state(root.board, root.reserves)
-                execute_move(next_board, next_reserves, root.to_move, move)
-                child = Node(next_board, next_reserves, opponent, root.ply + 1, move)
-                root.children.append(child)
+            node = root
+            path = [root]
 
-                if child.winner == player:
+            # Follow existing children until we find an untried move or reach a terminal position.
+            while node.children and not node.untried:
+                node = self.rng.choice(node.children)
+                path.append(node)
+
+            # Expand one move from the position we reached.
+            if node.untried:
+                # Randomly select an untried move to avoid biasing the search.
+                move_index = self.rng.randrange(len(node.untried))
+                move = node.untried.pop(move_index)
+
+                next_board, next_reserves = copy_state(node.board, node.reserves)
+                execute_move(next_board, next_reserves, node.to_move, move)
+                child = Node(next_board, next_reserves, 3 - node.to_move, node.ply + 1, move)
+                node.children.append(child)
+
+                # If the next move is a winning move for the player, return it immediately.
+                if node is root and child.winner == player:
                     return move
-            
-            else:
-                # Reuse the saved children in round-robin order.
-                child = root.children[index]
-                index = (index + 1) % len(root.children)
 
-            reward = self.rollout(child, player, deadline)
+                node = child
+                path.append(node)
+
+            reward = self.rollout(node, player, deadline)
             
+            # rollout reached the time limit, stop and return the best_move so far
             if reward is None:
                 break
 
-            child.visits += 1
-            child.value_sum += reward
+            # Record the result at every node on the search path.
+            for visited in path:
+                visited.visits += 1
+                visited.value_sum += reward
 
         best_move = fallback
         best_average = -1.0
