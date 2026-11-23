@@ -7,7 +7,7 @@ from constants import *
 import numpy as np
 import time
 
-SEARCH_DEPTH = 2  # how many moves ahead to search
+
 WIN_SCORE = 10000  # score for winning
 
 class SearchTimeout(Exception):
@@ -127,26 +127,36 @@ class StudentAgent(Agent):
         legal_moves = get_valid_moves(board, reserves, player)
         
         best_move = legal_moves[0]
-        best_score = float("-inf")
 
-        for move in legal_moves:
-            if time.perf_counter() >= deadline:
-                break  # Stop searching if time is up
+        max_depth = MAX_PLIES - move_played
 
-            # Make a copy and simulate the move
-            next_board, next_reserves = copy_state(board, reserves)
-            execute_move(next_board, next_reserves, player, move)
+        for depth in range(1, max_depth + 1):
+            best_score_at_depth = float("-inf")
+            best_move_at_depth = best_move
 
-            # Call minimax to evaluate the move
             try:
-                score = minimax(next_board, next_reserves, opponent, player, opponent, SEARCH_DEPTH - 1, move_played + 1, deadline, best_score, float("inf"))
-                
+                for move in legal_moves:
+                    if time.perf_counter() >= deadline:
+                        raise SearchTimeout()
+                    
+                    # Make a copy and simulate the move
+                    next_board, next_reserves = copy_state(board, reserves)
+                    execute_move(next_board, next_reserves, player, move)
+
+                    # Call minimax to evaluate the move
+                    score = minimax(next_board, next_reserves, opponent, player, opponent, depth - 1, move_played + 1, deadline, best_score_at_depth, float("inf"))
+
+                    # Update best move if this move has a better score
+                    if score > best_score_at_depth:
+                        best_score_at_depth = score
+                        best_move_at_depth = move   
+
             except SearchTimeout:
                 break  # Stop searching if time is up
 
-            # Update best move if this move has a better score
-            if score > best_score:
-                best_score = score
-                best_move = move   
+            best_move = best_move_at_depth  # Update the best move found at this depth
+            
+            if best_score_at_depth == WIN_SCORE:
+                break  # stop deepening if a winning move is found
 
         return best_move
