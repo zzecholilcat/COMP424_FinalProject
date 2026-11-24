@@ -44,7 +44,7 @@ def evaluate_board(board, player, opponent):
         if player_count > 0 and opponent_count == 0:
             score += LINE_WEIGHTS[player_count] + size_bouns
         elif opponent_count > 0 and player_count == 0:
-            score -= LINE_WEIGHTS[opponent_count] - size_bouns
+            score -= LINE_WEIGHTS[opponent_count] + size_bouns
 
     return score
 
