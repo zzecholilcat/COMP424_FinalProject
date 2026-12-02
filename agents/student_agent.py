@@ -124,7 +124,7 @@ class StudentAgent(Agent):
         # move generator and evaluation function must too.
         # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
         
-        deadline = start + STEP_TIME_LIMIT - 0.1 # small margin to avoid timeout
+        deadline = start + STEP_TIME_LIMIT - 0.15 # small margin to avoid timeout
 
         if player == 1: 
             move_played = 2 * self.moves_played

@@ -11,7 +11,7 @@ import math
 
 
 ROLLOUT_PLIES = 50
-TIME_MARGIN = 0.1
+TIME_MARGIN = 0.15
 EXPLORATION = 1.4
 
 # to_move is the player to move, ply is the number of plies played so far
