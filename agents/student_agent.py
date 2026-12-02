@@ -14,9 +14,10 @@ class SearchTimeout(Exception):
     """Stop the search when time is running out."""
 
 # Weights by number of pieces in a line (0, 1, 2, 3, 4)
-LINE_WEIGHTS = (0, 1, 5, 100, 0) # 4 is not possible in a non-winning line, so weight is 0
+LINE_WEIGHTS = (0, 1, 10, 100, 0) # 4 is not possible in a non-winning line, so weight is 0
+COVER_THREAT_BONUS = 50
 
-def evaluate_board(board, player, opponent):
+def evaluate_board(board, reserves, player, opponent):
     """Evaluate the board state for the given player."""
     score = 0
 
@@ -46,6 +47,30 @@ def evaluate_board(board, player, opponent):
         elif opponent_count > 0 and player_count == 0:
             score -= LINE_WEIGHTS[opponent_count] + size_bouns
 
+        elif COVER_THREAT_BONUS:
+        # find a line with one opposing piece blocking it
+            if player_count == WIN_LENGTH - 1 and opponent_count == 1:
+                attacker = player
+                blocker = opponent
+                bonus = COVER_THREAT_BONUS
+            elif opponent_count == WIN_LENGTH - 1 and player_count == 1:
+                attacker = opponent
+                blocker = player
+                bonus = -COVER_THREAT_BONUS
+            else:
+                continue
+
+        # Find the blocking piece and check its size.
+        blocker_index = line_owners.index(blocker)
+        row, col = line[blocker_index]
+        blocking_size = sizes[row, col]
+
+        # Check the attacker's reserve for a strictly larger piece.
+        for size in range(blocking_size + 1, reserves.shape[1]):
+            if reserves[attacker, size] > 0:
+                score += bonus
+                break
+
     return score
 
 
@@ -67,7 +92,7 @@ def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadli
 
     # If the depth limit is reached, return an evaluation
     if depth == 0:
-        return evaluate_board(board, player, opponent)
+        return evaluate_board(board, reserves, player, opponent)
 
     legal_moves = get_valid_moves(board, reserves, turn)
     next_turn = opponent if turn == player else player
