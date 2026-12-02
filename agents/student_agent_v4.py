@@ -21,21 +21,30 @@ def evaluate_board(board, player, opponent):
     score = 0
 
     # Get the owner of each top piece(ignore piece sizes)
-    owners, _ = top_view(board)
+    owners, sizes = top_view(board)
 
     for line in LINES[WIN_LENGTH]:
         line_owners = [owners[x][y] for x, y in line]
 
         if OBSTACLE in line_owners:
-            continue  # Skip lines with obstacles
+            continue  # Skip lines with obstacles, cannot be completed
 
         player_count = line_owners.count(player)
         opponent_count = line_owners.count(opponent)
 
+        # Calculate size bonus for the line
+        size_bouns = 0
+        for r,c in line:
+            if sizes[r][c] == LARGE:
+                size_bouns += 2
+            elif sizes[r][c] == MEDIUM:
+                size_bouns += 1
+
+        # Update score based on the counts of pices and the size bonus
         if player_count > 0 and opponent_count == 0:
-            score += LINE_WEIGHTS[player_count]
+            score += LINE_WEIGHTS[player_count] + size_bouns
         elif opponent_count > 0 and player_count == 0:
-            score -= LINE_WEIGHTS[opponent_count]
+            score -= LINE_WEIGHTS[opponent_count] + size_bouns
 
     return score
 
@@ -56,7 +65,7 @@ def minimax(board, reserves, turn, player, opponent, depth, moves_played, deadli
         else:
             return 0  # draw
 
-    # If the depth limit is reached, return an evaluation (0 for now)
+    # If the depth limit is reached, return an evaluation
     if depth == 0:
         return evaluate_board(board, player, opponent)
 
@@ -128,6 +137,7 @@ class StudentAgent(Agent):
         
         best_move = legal_moves[0]
 
+        # iterative deepening
         max_depth = MAX_PLIES - move_played
 
         for depth in range(1, max_depth + 1):
