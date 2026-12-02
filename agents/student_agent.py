@@ -14,7 +14,7 @@ class SearchTimeout(Exception):
     """Stop the search when time is running out."""
 
 # Weights by number of pieces in a line (0, 1, 2, 3, 4)
-LINE_WEIGHTS = (0, 1, 5, 25, 0) # 4 is not possible in a non-winning line, so weight is 0
+LINE_WEIGHTS = (0, 1, 5, 100, 0) # 4 is not possible in a non-winning line, so weight is 0
 
 def evaluate_board(board, player, opponent):
     """Evaluate the board state for the given player."""
