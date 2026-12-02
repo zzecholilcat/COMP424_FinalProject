@@ -60,16 +60,16 @@ def evaluate_board(board, reserves, player, opponent):
             else:
                 continue
 
-        # Find the blocking piece and check its size.
-        blocker_index = line_owners.index(blocker)
-        row, col = line[blocker_index]
-        blocking_size = sizes[row, col]
+            # Find the blocking piece and check its size.
+            blocker_index = line_owners.index(blocker)
+            row, col = line[blocker_index]
+            blocking_size = sizes[row, col]
 
-        # Check the attacker's reserve for a strictly larger piece.
-        for size in range(blocking_size + 1, reserves.shape[1]):
-            if reserves[attacker, size] > 0:
-                score += bonus
-                break
+            # Check the attacker's reserve for a strictly larger piece.
+            for size in range(blocking_size + 1, reserves.shape[1]):
+                if reserves[attacker, size] > 0:
+                    score += bonus
+                    break
 
     return score
 
