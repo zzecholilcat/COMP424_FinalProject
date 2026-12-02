@@ -169,4 +169,9 @@ class StudentAgent(Agent):
             if best_score_at_depth == WIN_SCORE:
                 break  # stop deepening if a winning move is found
 
+            # Try the best move first at the next depth to improve pruning.
+            if legal_moves[0] != best_move:
+                legal_moves.remove(best_move)
+                legal_moves.insert(0, best_move)
+
         return best_move
